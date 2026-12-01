@@ -44,6 +44,20 @@ def test_ignore_claude_and_system(ag):
         assert not ag.ignored(cmd), cmd
 
 
+def test_ignore_covers_out_of_scope_tools(ag):
+    # Known-issues scope boundary: Claude Code, ssh and system daemons are deliberately skipped, so warden watches
+    # the autonomous agents, not a person at a keyboard. Pin all three categories with realistic command lines.
+    for cmd in ("node /usr/lib/node_modules/@anthropic-ai/claude-code/cli.js --model sonnet",
+                "claude --continue",
+                "ssh steward@box",
+                "/usr/sbin/sshd -D",
+                "/usr/lib/systemd/systemd --system",
+                "dbus-daemon --system --address=systemd:"):
+        assert ag.ignored(cmd), cmd
+    for cmd in ("/usr/local/bin/hermes --profile coder -z go", "opencode run build", "python3 -m instagram.agent"):
+        assert not ag.ignored(cmd), cmd
+
+
 def test_config_ignore_extends(ag, tmp_path, monkeypatch):
     (tmp_path / "warden.yml").write_text(
         "estate: {name: test}\nnotify: {backend: none}\nagents: {ignore: ['my-tool', '/^node /']}\n")
