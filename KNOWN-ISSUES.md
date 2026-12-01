@@ -160,4 +160,6 @@ is added it will follow these rules:
   IP back to the domain the agent intended is best-effort, so domain-feed and red-list matches depend on a resolver
   log being available.
 - **Interactive tools are out of scope by design.** Claude Code, ssh and system daemons are in `agents.ignore`;
-  this watches the autonomous Hermes agents, not a person at a keyboard.
+  this watches the autonomous Hermes agents, not a person at a keyboard. That boundary is pinned by
+  `tests/test_agents.py` (`test_ignore_covers_out_of_scope_tools`), so it is a tested guarantee rather than an
+  undocumented gap.
