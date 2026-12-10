@@ -130,6 +130,30 @@ def test_baseline_then_new_signin(hb):
     assert own == []                                                         # warden's own key is never "new"
 
 
+
+def test_watched_key_reports_every_signin(hb):
+    """logins.notify_keys: every accepted sign-in with the key is reported, after the baseline, once per event."""
+    con = hb.db()
+    watch = {"SHA256:handheld"}
+    ev = lambda ts, src="192.0.2.60", ok=1: dict(ts=ts, user="cardputer", src=src, method="publickey",
+                                                key_fp="SHA256:handheld", ok=ok, self=0)
+    watched = []
+    assert hb.store(con, "node:192.0.2.2", [ev("2026-10-01 10:00:00")], "t", watch, watched) == []
+    assert watched == []                                                     # baseline: silent
+    fresh = hb.store(con, "node:192.0.2.2", [ev("2026-10-02 10:00:00", src="192.0.2.61")], "t", watch, watched)
+    assert fresh == []                                                       # new pair, but reported as watched only
+    assert [w[2] for w in watched] == ["192.0.2.61"]
+    hb.store(con, "node:192.0.2.2", [ev("2026-10-02 10:00:00", src="192.0.2.61"), ev("2026-10-03 10:00:00")],
+             "t", watch, watched)
+    assert [w[2] for w in watched] == ["192.0.2.61", "192.0.2.60"]             # known pair still reported; dup event not
+    hb.store(con, "node:192.0.2.2", [ev("2026-10-04 10:00:00", ok=0)], "t", watch, watched)
+    assert len(watched) == 2                                                 # failed attempts are not "used"
+    other = hb.store(con, "node:192.0.2.2", [dict(ts="2026-10-05 10:00:00", user="root", src="192.0.2.7",
+                                                 method="publickey", key_fp="SHA256:other", ok=1, self=0)],
+                     "t", watch, watched)
+    assert other and len(watched) == 2                                       # unwatched keys keep the NEW rule
+
+
 def fake_remote(answers):
     def remote(t, cmd, timeout=300, binary=False, root=False, stdin=None):
         a = answers[t["target"]]

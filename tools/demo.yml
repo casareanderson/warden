@@ -18,3 +18,4 @@ router: {ssh: root@192.168.1.1}
 notify: {backend: none}
 logins:
   known_keys: {"SHA256:demoLaptopKey": "my laptop"}
+  # notify_keys: ["SHA256:demoHandheldKey"]   # every sign-in with these keys sends a message
