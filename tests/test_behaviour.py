@@ -1,5 +1,6 @@
 """wlib/behaviour.py: per-device DNS baselines (step 2)."""
 import importlib, sqlite3, sys
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
@@ -19,14 +20,17 @@ def test_record_counts_days_and_groups_devices(tmp_path):
     con.execute("create table devices(ip text, identity text, last_seen text)")
     con.executemany("insert into devices values(?,?,?)", [("192.0.2.50", "host:laptop-7", "a"), ("192.0.2.51", "host:laptop-7", "b"),
                                                            ("192.0.2.60", "mac:a0:43:b0:00:00:01", "c")])
+    # Keep both observation dates inside SQLite's UTC learning window.
+    yesterday = datetime.now(timezone.utc).date() - timedelta(days=1)
+    day_before = yesterday - timedelta(days=1)
     q = lambda ip, h: {"IP": ip, "QH": h}
     nd, nn = B.record(con, [q("192.0.2.50", "api.github.com"), q("192.0.2.51", "github.com"),   # one laptop, two addresses
                             q("192.0.2.60", "eu-iot-03.wiz.com"), q("192.0.2.60", "x.lan"), q("10.9.9.9", "a.example.org")],
-                      ts="2026-10-10 10:00:00")
+                      ts=f"{day_before} 10:00:00")
     assert (nd, nn) == (3, 3)
     assert con.execute("select hits, days from dev_dns where identity='host:laptop-7' and domain='github.com'").fetchone() == (2, 1)
-    B.record(con, [q("192.0.2.60", "eu-iot-03.wiz.com")], ts="2026-10-10 11:00:00")       # same day: days stays 1
-    B.record(con, [q("192.0.2.60", "eu-iot-03.wiz.com")], ts="2026-10-11 09:00:00")       # next day: days 2
+    B.record(con, [q("192.0.2.60", "eu-iot-03.wiz.com")], ts=f"{day_before} 11:00:00")       # same day: days stays 1
+    B.record(con, [q("192.0.2.60", "eu-iot-03.wiz.com")], ts=f"{yesterday} 09:00:00")       # next day: days 2
     assert con.execute("select hits, days from dev_dns where domain='wiz.com'").fetchone() == (3, 2)
     assert con.execute("select count(*) from dev_dns where identity='ip:10.9.9.9'").fetchone()[0] == 1   # unknown ip kept
     assert B.learning(con, "host:laptop-7")
