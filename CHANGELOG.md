@@ -5,6 +5,9 @@ what warden does today and how to run it; this file is what changed, and when.
 
 ## Unreleased
 
+**DNS behaviour tests.** The device learning test uses recent UTC observations
+so its same-day and next-day assertions stay valid as the calendar advances.
+
 **GitHub activity tracking (`github.py`).** A new collector polls the GitHub
 events API for the repos you name (defaults to warden, sieve, ephor) and records
 every push, commit, pull request and review in warden, posting new activity to
