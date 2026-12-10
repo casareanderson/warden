@@ -23,6 +23,9 @@ from `last`. A `pct exec` / `lxc-attach` / web-console session writes no line at
 box's process table and records one still attached under init (ppid 1) on a tty as an `attach` sign-in — only while
 it is still open. The first collection from a box is its baseline (silent); after that an accepted sign-in from a
 user + address + key that box has never seen is NEW → a message (`logins.notify_new: false` turns that off).
+`logins.notify_keys: [SHA256:…]` names keys that report EVERY accepted sign-in, not only new ones — for a key on a
+device that can be lost or stolen (a phone, a handheld), where each use is worth a look. Same baseline and dedup
+rules: the first collection stays silent and an event seen twice is reported once. Detect-only.
 Read-only on every box; nothing is installed.
 """
 import json
@@ -443,7 +446,8 @@ def logins(con=None):
         jobs.append((t, max(since_for(con, x) for x in tids), [k for k, v in keys.items() if v.startswith("this box")]))
     with ThreadPoolExecutor(6) as ex:
         results = list(ex.map(_collect, jobs))
-    new_lines = []
+    new_lines, watched = [], []
+    watch = {str(fp) for fp in (config.get("logins.notify_keys") or [])}
     for t, rc, out, err in results:
         parts = split_sections(out) if t["kind"] == "node" else {None: out}
         for key, text in parts.items():
@@ -452,7 +456,7 @@ def logins(con=None):
                 con.execute("insert into login_runs values(?,?,?,?) on conflict(target) do update set ts=excluded.ts, "
                             "status=excluded.status, note=excluded.note", (target, ts, "error", err or f"exit {rc}"))
                 continue
-            new_lines += store(con, target, parse(text, keys, ts), ts)
+            new_lines += store(con, target, parse(text, keys, ts), ts, watch, watched)
     con.execute("delete from logins where ts < datetime('now', ?)", (f"-{KEEP_DAYS} days",))
     con.execute("delete from logins where self=1 and ts < datetime('now', ?)", (f"-{KEEP_SELF_DAYS} days",))
     con.commit()                       # commit BEFORE any notify call
@@ -463,11 +467,21 @@ def logins(con=None):
         more = f"\n… +{len(new_lines) - 10} more → warden · Endpoints" if len(new_lines) > 10 else ""
         send(f"🔑 **New sign-in** — a user, address and key these boxes haven't seen before:\n{body}{more}\n"
              "If that wasn't you or one of your jobs, look now.")
+    if watched:
+        names = {r["target"]: r["name"] for r in con.execute("select target, name from hb")}
+        body = "\n".join(f"• **{names.get(tg, tg)}** (`{tg}`): {u} from {s} with {keys.get(fp, fp)} at {tsx} UTC"
+                         for tg, u, s, fp, tsx in watched[:10])
+        more = f"\n… +{len(watched) - 10} more → warden · Endpoints" if len(watched) > 10 else ""
+        send(f"👀 **Watched key used** — a key listed in `logins.notify_keys` signed in:\n{body}{more}\n"
+             "If you didn't just use that device, revoke its key now.")
     return 0
 
 
-def store(con, target, events, ts):
-    """Insert events (dedup by event), maintain per-pair counts; return NEW accepted pairs (after the baseline)."""
+def store(con, target, events, ts, watch=frozenset(), watched=None):
+    """Insert events (dedup by event), maintain per-pair counts; return NEW accepted pairs (after the baseline).
+
+    Accepted sign-ins with a key in `watch` (logins.notify_keys) are appended to `watched` every time, not only when
+    new; they are left out of the returned NEW list so one sign-in never sends two messages."""
     baseline = not con.execute("select 1 from login_runs where target=? and status='ok'", (target,)).fetchone()
     fresh = []
     for e in sorted(events, key=lambda x: x["ts"]):
@@ -497,9 +511,13 @@ def store(con, target, events, ts):
         con.execute("insert into login_pairs values(?,?,?,?,?,?,?,1,?) on conflict(target,user,src,key_fp,ok) do update "
                     "set last_ts=max(login_pairs.last_ts, excluded.last_ts), n=login_pairs.n+1",
                     pk + (e["ts"], e["ts"], e["self"]))
+        is_watched = e["ok"] and not e["self"] and e["key_fp"] and e["key_fp"] in watch
         if not had and not baseline and e["ok"] and not e["self"] and e["method"] != "console":
             con.execute("update logins set new=1 where id=?", (cur.lastrowid,))
-            fresh.append((target, e["user"], e["src"], e["method"], e["ts"]))
+            if not is_watched:
+                fresh.append((target, e["user"], e["src"], e["method"], e["ts"]))
+        if is_watched and not baseline and watched is not None:
+            watched.append((target, e["user"], e["src"], e["key_fp"], e["ts"]))
     con.execute("insert into login_runs values(?,?,?,?) on conflict(target) do update set ts=excluded.ts, "
                 "status='ok', note=excluded.note", (target, ts, "ok", f"{len(events)} line(s) read"))
     return fresh

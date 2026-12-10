@@ -5,6 +5,15 @@ what warden does today and how to run it; this file is what changed, and when.
 
 ## Unreleased
 
+**Watched keys (`logins.notify_keys`).** A sign-in alert for keys on devices
+that can be lost or stolen — a phone, a handheld terminal. List their SHA256
+fingerprints under `logins.notify_keys` and every accepted sign-in with them
+sends a "👀 Watched key used" message, not only the first one from a new user +
+address + key. Same baseline (the first collection stays silent) and dedup (an
+event seen on two sweeps is reported once); failed attempts don't count; a
+watched sign-in never also sends a "New sign-in" message. Name the keys in
+`logins.known_keys` and the message says which device it was. Detect-only.
+
 **GitHub activity tracking (`github.py`).** A new collector polls the GitHub
 events API for the repos you name (defaults to warden, sieve, ephor) and records
 every push, commit, pull request and review in warden, posting new activity to
