@@ -24,7 +24,7 @@ THE FEW WRITES (browser only, same-origin + an X-Warden header, so a cross-site 
 
   GET /api/v1/          index of views          GET /api/v1/openapi.json
   /api/v1/summary  detections?hours=&limit=&min_score=&ip=  top-ips?days=&limit=  ip/<addr>  search?q=
-  /api/v1/bans  vulns?target=  attack-surface  network  ids  integrity  heartbeat  topology  incidents  agents  health  setup
+  /api/v1/bans  vulns?target=  attack-surface  network  ids  integrity  heartbeat  topology  incidents  agents  health  wireguard  setup
 """
 import base64
 import hmac
@@ -78,6 +78,7 @@ V1 = {
     "reviews":        lambda qs, rest: views.reviews(),
     "shell-history":  lambda qs, rest: views.shell_history(_a(qs, "limit", 200)),
     "webscan":        lambda qs, rest: views.web_findings(),
+    "wireguard":      lambda qs, rest: views.wireguard(),
     "setup":          lambda qs, rest: {"checks": setup.checks(), "score": setup.score(setup.checks())},
     "approvals":      lambda qs, rest: {"pending": notify.pending()},
 }

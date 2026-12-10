@@ -493,6 +493,10 @@ html[data-density=compact] nav button{padding:7px 10px}
   <div class="wrap"><table id="ids"></table></div>
   <h2>Threat intel · whole LAN <span class="hint">router DNS log + connection table vs URLhaus, ThreatFox, OpenPhish, Feodo, FireHOL L1, red list</span></h2>
   <div class="wrap"><table id="intel"></table></div>
+  <h2>WireGuard peers <span class="hint" id="wg-hint">the router's tunnel peers: last handshake, where from, bytes · keys never read but the public one</span></h2>
+  <div class="tbl-tools"><input data-filter="wg-peers" placeholder="filter: label, address, country…"><span class="n" id="wg-peers-n"></span></div>
+  <div class="wrap"><table id="wg-peers"></table></div>
+  <div class="wrap" style="margin-top:8px"><table id="wg-events"></table></div>
   <h2>Devices <span class="hint">everything on the network, one row per device; hover a kind to see why</span></h2>
   <div class="tbl-tools"><input data-filter="hosts" placeholder="filter: name, kind, room, address…"><span class="n" id="hosts-n"></span></div>
   <div class="wrap"><table id="hosts"></table></div>
@@ -1461,6 +1465,28 @@ function renderWeb(W) {
     on ? (W.rows || []) : [], on ? "No web-app findings. 🎉" : "nuclei is not installed — install it and set webscan: to scan your public sites.");
 }
 
+function renderWireguard(W) {
+  if (!W || !W.enabled) {
+    table("wg-peers", [], [], "WireGuard peer watch hasn't run — set <code>router.ssh</code> (or <code>wireguard.hosts</code>) and enable <code>warden-wireguard</code>.");
+    table("wg-events", [], [], ""); return;
+  }
+  const bytes = n => n >= 1e9 ? (n / 1e9).toFixed(1) + " GB" : n >= 1e6 ? (n / 1e6).toFixed(1) + " MB" : n >= 1e3 ? (n / 1e3).toFixed(1) + " kB" : (n || 0) + " B";
+  const bad = (W.runs || []).filter(r => r.status !== "ok");
+  $("#wg-hint").textContent = bad.length ? "⚠ blind: " + bad.map(r => r.src + " — " + r.note).join("; ")
+    : "the router's tunnel peers: last handshake, where from, bytes · keys never read but the public one";
+  table("wg-peers", [{h: "Peer", f: r => `<b>${esc(r.label)}</b>${r.idle_listed ? ' <span class="b low" title="listed in wireguard.idle: normally off">idle-listed</span>' : ""}`},
+    {h: "Now", f: r => r.active ? '<span class="b red">active</span>' : '<span class="q">idle</span>'},
+    {h: "Last handshake", f: r => r.last_active ? ago(r.last_active) : "never", cls: "ts"},
+    {h: "From", k: "ip", cls: "ip", ip: 1}, {h: "Country", f: r => ccCell(r.cc, r.red)},
+    {h: "Tunnel", k: "allowed_ips", cls: "mono"}, {h: "Rx / Tx", f: r => `${bytes(r.rx)} / ${bytes(r.tx)}`, cls: "num"},
+    {h: "Where", f: r => `<span class="mono">${esc(r.src)} · ${esc(r.iface)}</span>`},
+    {h: "Key", f: r => `<span class="mono q" title="${esc(r.pubkey)}">${esc((r.pubkey || "").slice(0, 8))}…</span>`}],
+    W.peers || [], "No WireGuard peers on the router.");
+  table("wg-events", [{h: "When", k: "ts", cls: "ts"}, {h: "Where", k: "src", cls: "mono"},
+    {h: "Event", f: r => `<span class="b ${["new-peer", "new-country", "woke"].includes(r.event) ? "red" : "low"}">${esc(r.event)}</span>`},
+    {h: "Detail", k: "detail", cls: "det", title: 1}], W.events || [], "No WireGuard events since the baseline.");
+}
+
 function renderNetsec(N) {
   if (!N) return;
   donut($("#ch-ids"), N.ids_top.map(x => ({k: x.k, n: x.n, red: x.sev === 1})), {unit: "alerts", q: x => "type:ids " + x.k.split(" ").slice(0, 3).join(" ")});
@@ -2035,7 +2061,7 @@ document.addEventListener("click", async e => {
 });
 
 async function load() {
-  try { D = await getj("api"); if (D.error) throw new Error(D.error); render(); renderVulns(D.vuln); renderEndpoints(D.endpoints, D.netsec); renderNetsec(D.netsec); renderAgents(D.agents); renderGithub(D.github); renderReviews(D.reviews); renderShell(D.shell); renderWeb(D.webscan); shieldCode();
+  try { D = await getj("api"); if (D.error) throw new Error(D.error); render(); renderVulns(D.vuln); renderEndpoints(D.endpoints, D.netsec); renderNetsec(D.netsec); renderAgents(D.agents); renderGithub(D.github); renderReviews(D.reviews); renderShell(D.shell); renderWeb(D.webscan); renderWireguard(D.wireguard); shieldCode();
         const a = document.activeElement;   // don't wipe a half-typed setting/token on the 60-s refresh
         if (!(a && /INPUT|SELECT/.test(a.tagName) && a.closest("#t-settings,#t-account,#t-connect"))) loadSettings(); }
   catch (e) { console.error("warden render:", e); $("#updated").textContent = "⚠ refresh failed"; }
@@ -2058,7 +2084,7 @@ $("#s-chips").onclick = e => { if (e.target.classList.contains("chip")) runSearc
 // ── query builder: no AI, just field chips whose values come from what warden has seen ──
 function qbVals(field) {
   const d = D || {}, c = d.charts || {};
-  if (field === "type") return ["log", "edge", "host", "net-alert", "vuln", "ids", "intel"];
+  if (field === "type") return ["log", "edge", "host", "net-alert", "vuln", "ids", "intel", "gh", "shell", "wg"];
   if (field === "kind") return [...new Set([...(c.kind || []), ...(c.net_alerts || [])].map(x => x.k))].filter(Boolean);
   if (field === "src") return (c.source || []).map(x => x.k).filter(Boolean);
   if (field === "cc") return (d.geo || []).map(x => x.cc).filter(Boolean);

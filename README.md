@@ -57,6 +57,7 @@ scanner binary) and v2.
 - **GitHub activity** (`github.py`) — Records every push, commit, pull request and review on the repos you name (the estate's own code-review trail), stores it in warden, and posts new activity to Discord. Read-only; it never creates, pushes, merges or approves.
 - **Shell commands** (`shellhistory.py`) — Reads each box's bash/zsh history (root + every login user) and flags the suspicious commands: privilege escalation, destructive (`rm -rf`, `pct destroy`, …), force-pushes, pipe-to-shell, and secrets typed into history (the value half of any `KEY=value` is redacted before it reaches Discord).
 - **Web app scan** (`webscan.py`) — App-layer (DAST) scan of your own public sites, no install required: missing security headers, exposed `.env`/`.git`/AWS-credentials, and exposed admin panels (content-signature matched, so a single-page app's 200 shell isn't a false positive). [nuclei](https://github.com/projectdiscovery/nuclei) is an optional layer on top for the full template library. Detect-only: app bugs are fixed in code, so it reports and never patches.
+- **WireGuard peers** (`wireguard.py`) — Reads the router's WireGuard peer table every 5 minutes (public keys only; never `wg show dump`): a new peer, a peer arriving from a new country, or a normally-off device handshaking sends one message. Detect-only; removing a peer stays a human job on the router.
 - **Network IDS** (`netids.py`, `netintel.py`) — Pulls Suricata alerts; checks router DNS and connection logs against threat feeds. Both optional.
 - **Edge** (`intel.py`, `edgeban.py`, `cfsec.py`, `edge-sentry/`) — Cloudflare edge events, an attack-surface snapshot, a proposed edge blocklist, a zone audit, and a report-only Worker. All optional.
 - **Alerts** (`siemalert.py`, `wlib/notify.py`) — New findings to Discord, a webhook or ntfy, with self-report suppression.
@@ -149,6 +150,7 @@ The systemd timers run the collectors on their own. To run one by hand:
 | `python3 agents.py` | Track outbound connections on an agent host |
 | `python3 incidents.py` | Correlate detectors into incidents (`--report` measures accuracy) |
 | `python3 heartbeat.py` | Ping every box, record who signed in |
+| `python3 wireguard.py` | Read the router's WireGuard peers (`--list` prints them) |
 
 Check the configuration without applying anything:
 
@@ -186,7 +188,7 @@ claude mcp add --transport http warden https://warden.example.com/mcp --header "
 curl -H "Authorization: Bearer $WARDEN_TOKEN" https://warden.example.com/api/v1/summary
 ```
 
-**Tools:** `warden_summary` (start here), `warden_detections`, `warden_top_ips`, `warden_lookup_ip`, `warden_search`, `warden_bans`, `warden_vulnerabilities`, `warden_attack_surface`, `warden_network`, `warden_ids`, `warden_integrity`, `warden_health`, `warden_github`, `warden_shell_history`. The REST views mirror them at `/api/v1/<view>`; `/api/v1/openapi.json` describes them.
+**Tools:** `warden_summary` (start here), `warden_detections`, `warden_top_ips`, `warden_lookup_ip`, `warden_search`, `warden_bans`, `warden_vulnerabilities`, `warden_attack_surface`, `warden_network`, `warden_ids`, `warden_integrity`, `warden_health`, `warden_github`, `warden_shell_history`, `warden_wireguard`. The REST views mirror them at `/api/v1/<view>`; `/api/v1/openapi.json` describes them.
 
 **Read-only, enforced by a test.** No tool can ban, block, patch or approve. A model that can reach your firewall through a chat window is a different risk class; it can tell you what to do, and you decide.
 

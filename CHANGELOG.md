@@ -5,6 +5,21 @@ what warden does today and how to run it; this file is what changed, and when.
 
 ## Unreleased
 
+**WireGuard peer watch (`wireguard.py`).** Every 5 minutes warden reads the
+router's WireGuard peer table over the same read-only SSH the router jobs use
+(plus any `wireguard.hosts`): each peer's last handshake, endpoint, country,
+bytes and tunnel addresses. The first run per source is a silent baseline;
+after that a new peer, a peer coming in from a country it has never used (a
+new IP only with `notify_new_ip`, because mobile networks churn), and a peer
+listed in `wireguard.idle` handshaking (a device that is normally off, so any
+handshake means it is in use) each send one message. Removed peers are logged.
+It runs only `wg show all public-key|endpoints|latest-handshakes|transfer|
+allowed-ips|persistent-keepalive` — never `wg show dump` or `showconf`, which
+print private and preshared keys, and a test enforces that. Adds
+`hosts.router_run()`. MCP `warden_wireguard`, REST `/api/v1/wireguard`, search
+`type:wg`, a WireGuard section on the Network tab, timer `warden-wireguard`
+(group `router`).
+
 **GitHub activity tracking (`github.py`).** A new collector polls the GitHub
 events API for the repos you name (defaults to warden, sieve, ephor) and records
 every push, commit, pull request and review in warden, posting new activity to

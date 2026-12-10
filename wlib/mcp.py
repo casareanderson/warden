@@ -50,9 +50,9 @@ TOOLS = [
      "inputSchema": _obj({"ip": {"type": "string"}}, ["ip"]), "fn": lambda a: views.lookup_ip(a["ip"])},
     {"name": "warden_search",
      "description": "Search across log events, edge events, LAN hosts, LAN alerts, CVEs, IDS, threat-intel hits, "
-                    "GitHub activity and shell-command flags. "
+                    "GitHub activity, shell-command flags and WireGuard peer events. "
                     "Free text, or field:value with ip: cc: kind: src: host: type: (type is log|edge|host|net-alert|"
-                    "vuln|ids|intel|gh|shell). Returns the newest 500.",
+                    "vuln|ids|intel|gh|shell|wg). Returns the newest 500.",
      "inputSchema": _obj({"q": {"type": "string"}}, ["q"]), "fn": lambda a: views.search(a["q"][:200])},
     {"name": "warden_bans",
      "description": "Ban proposals/active bans and the edge blocklist with status (pending/active/rejected/lapsed). "
@@ -134,6 +134,12 @@ TOOLS = [
                     "escalation, destructive commands, force-pushes, pipe-to-shell, secrets typed into history.",
      "inputSchema": _obj({"limit": {"type": "integer", "minimum": 1, "maximum": 1000, "default": 200}}),
      "fn": lambda a: views.shell_history(a.get("limit", 200))},
+    {"name": "warden_wireguard",
+     "description": "WireGuard peers on the router (and any wireguard.hosts): each peer's label, tunnel addresses, "
+                    "public key, last handshake, whether it is active now, the endpoint and country it last came "
+                    "from, bytes moved, and the last 50 events (new peer, new country/address, an idle-listed device "
+                    "waking, removed). Read-only; private and preshared keys are never read.",
+     "inputSchema": _obj(), "fn": lambda a: views.wireguard()},
     {"name": "warden_web",
      "description": "App-layer (DAST) web-vulnerability findings from nuclei against your own public sites: missing "
                     "security headers, exposed panels, known-CVE services, default creds. Detect-only — fix in code.",
