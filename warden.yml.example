@@ -112,6 +112,14 @@ ids:
 router:
   ssh: ""                           # read-only SSH to an OpenWrt-style router: DNS log + conntrack
   key: ""
+wireguard:                          # wireguard.py — WireGuard peers on the router (needs router.ssh as root)
+  peers: {}                         # public key → your name for it, e.g. "AbCd…=": "phone"
+  idle: []                          # public keys of devices that are normally OFF: any handshake = it's in use
+  notify_new_country: true          # a peer arriving from a country it has never used → message
+  notify_new_ip: false              # every new address too (noisy: mobile networks change IP all day)
+  active_s: 180                     # "active" = a handshake within this many seconds
+  hosts: []                         # other boxes with WireGuard: [{target: "host:192.0.2.5", container: ""}]
+                                    #   read as root, or `docker exec <container>` when wg lives in a container
 
 # ── console, REST API and MCP ───────────────────────────────────────────────
 ui:

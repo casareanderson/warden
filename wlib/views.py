@@ -300,6 +300,7 @@ def payload():
         "reviews": reviews(),
         "shell": shell_history(100),
         "webscan": web_findings(),
+        "wireguard": wireguard(),
     }
 
 
@@ -464,6 +465,24 @@ def heartbeat_payload():
         r["key_label"] = labels.get(r["key_fp"] or "", "")
     return {"heartbeat": rows, "logins": recent,
             "hb_events": q("select ts,target,event,detail from hb_events order by id desc limit 50")}
+
+
+def wireguard():
+    """wireguard.py: every WireGuard peer (no keys but the public one), its last handshake and endpoint, and the last
+    50 events (new peer, new country, idle device waking, removed)."""
+    if not has("wg_peers"):
+        return {"enabled": False, "peers": [], "events": [], "runs": []}
+    red = redlist()["watch"]
+    peers = q("select src,iface,pubkey,label,endpoint,ip,cc,allowed_ips,hs_epoch,rx,tx,first_seen,last_seen,"
+              "last_active,active from wg_peers order by active desc, src, label")
+    idle = {str(k) for k in ((config.get("wireguard") or {}).get("idle") or [])}
+    for p in peers:
+        p["red"] = bool(p["cc"]) and p["cc"] in red
+        p["idle_listed"] = p["pubkey"] in idle
+    return {"enabled": True, "peers": peers,
+            "events": q("select ts,src,pubkey,event,detail from wg_events where event!='baseline' "
+                        "order by id desc limit 50"),
+            "runs": q("select src,ts,status,note from wg_runs order by src")}
 
 
 def incidents(limit=60):
@@ -682,6 +701,12 @@ def search(text):
         rows += [{"ts": r["ts"], "type": "gh", "source": r["repo"], "ip": "", "kind": r["kind"],
                   "detail": f"{r['title'] or r['ref'] or ''} {r['head'] or ''} by {r['actor'] or '?'}", "score": None}
                  for r in q("select * from gh_events order by ts desc limit 5000")]
+    if has("wg_events"):
+        rows += [{"ts": r["ts"], "type": "wg", "source": r["src"], "ip": r["ip"] or "", "cc": r["cc"] or "",
+                  "kind": r["event"], "detail": f"{r['label'] or (r['pubkey'] or '')[:8]} {r['detail'] or ''}",
+                  "score": None}
+                 for r in q("select e.*, p.label, p.ip, p.cc from wg_events e left join wg_peers p on "
+                            "p.src=e.src and p.pubkey=e.pubkey where e.event!='baseline' order by e.id desc limit 5000")]
     if has("shell_cmds"):
         rows += [{"ts": r["ts"], "type": "shell", "source": r["target"], "ip": "", "kind": r["why"] or "cmd",
                   "detail": f"{r['user']}: {r['command']}", "score": None}

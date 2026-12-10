@@ -161,6 +161,18 @@ def remote(t, cmd, timeout=300, binary=False, root=False, stdin=None):
     raise ValueError(kind)
 
 
+def router_run(cmd, timeout=20):
+    """Run `cmd` on the router (`router.ssh`, optional `router.key`) with the same ssh arguments netintel uses.
+    Returns (rc, stdout, stderr). Raises RuntimeError when no router is configured."""
+    dest = config.get("router.ssh")
+    if not dest:
+        raise RuntimeError("no router configured (router.ssh)")
+    key = config.get("router.key")
+    argv = (["ssh"] + (["-i", key] if key else []) +
+            ["-o", "BatchMode=yes", "-o", "StrictHostKeyChecking=accept-new", "-o", "ConnectTimeout=10", dest, cmd])
+    return run(argv, timeout=timeout)
+
+
 def push(t, local_path, remote_path, mode="755"):
     """Copy one file onto a target. Returns (ok, error)."""
     if t["kind"] == "local" or t.get("local") or not t.get("ssh"):

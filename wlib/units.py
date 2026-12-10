@@ -58,6 +58,8 @@ UNITS = {
                                ["netintel.py"], ("every", "10min", "5min"), []),
     "warden-devices":         ("lan", "warden — one inventory of every device (sweep + router leases + Home Assistant)",
                                ["devices.py"], ("every", "15min", "6min"), []),
+    "warden-wireguard":       ("router", "warden — WireGuard peers on the router: new peers, new countries, idle devices waking",
+                               ["wireguard.py"], ("every", "5min", "3min"), ["TimeoutStartSec=60"]),
     "warden-netwatch":        ("router", "warden — internet health every minute (router, internet, DNS, web, line usage)",
                                ["netwatch.py"], ("every", "1min", "2min"), ["TimeoutStartSec=55"]),
     "warden-agents":          ("agents", "warden — which Hermes agent is talking to what; flag any reaching a known-bad host",

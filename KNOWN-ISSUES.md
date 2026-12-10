@@ -150,6 +150,26 @@ is added it will follow these rules:
   host's running and stopped containers are seen, and a restart reads as a reboot — but sign-ins *inside* containers
   are only read from LXC over `pct exec`; a container on another hypervisor shows up/down yet its sign-ins are not.
 
+## WireGuard peer watch
+
+- **Short sessions blur together.** warden polls every 5 minutes and the kernel keeps only the *latest* handshake and
+  endpoint. A session shorter than about 5 minutes is still caught (an idle-listed device's new handshake alerts even
+  if it is already over), but two sessions inside one window look like one, and an endpoint used only by the earlier
+  one is never seen.
+- **Mobile endpoint churn.** A phone on mobile data changes public address constantly, so a new address is not an
+  alert by default — only a new country is (`notify_new_ip: true` turns addresses on). Country is DB-IP's guess; a
+  carrier's CGNAT exit can sit in a neighbouring country.
+- **An idle device's "woke" alert re-arms after 15 minutes of quiet.** A device used twice within 15 minutes is one
+  message, not two.
+- **`wg` needs root** (CAP_NET_ADMIN). On the router that is the SSH user; on `wireguard.hosts` warden uses the host's
+  root path (sudo or `root_via: docker`). A box with no `wg` binary is reported as blind, never as "no peers".
+  Docker-appliance OSes may ship no `wg`, and the NetBird client container has none either — NetBird's `wt0` peers
+  are not readable this way (NetBird's own management server is the place to watch them).
+- **GL.iNet firmware paths are partly verified.** On GL.iNet 4.x firmware a peer set up as a plain OpenWrt
+  `proto wireguard` interface shows in `wg show all` and is read correctly. Interfaces made by GL.iNet's own VPN
+  server/client UI were not tested live (none was up), but they use the same kernel `wg` interface.
+- **Only peers on interfaces that are up are seen.** A configured-but-down interface has no kernel peer table.
+
 ## Hermes agent tracking
 
 - **`ss` is a snapshot.** `agents.py` polls every 10 minutes; a connection that opens and closes between polls is
